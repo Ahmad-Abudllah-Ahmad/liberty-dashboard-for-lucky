@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChartHoverTip } from '../charts/PortalCharts';
 import { mockAlarmsList, mockMachines } from '../../data/mockPlantData';
 
@@ -59,6 +59,31 @@ const nudge = (base: number, amp: number, phase: number, seconds: number) =>
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+const usePlotSize = (fallbackW: number, fallbackH: number) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: fallbackW, height: fallbackH });
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+
+    const update = () => {
+      const rect = node.getBoundingClientRect();
+      const width = Math.max(180, Math.round(rect.width));
+      const height = Math.max(120, Math.round(rect.height));
+      setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, ...size };
+};
+
 const ChartCard: React.FC<{ title: string; note: string; wide?: boolean; children: React.ReactNode }> = ({
   title,
   note,
@@ -76,20 +101,21 @@ const ChartCard: React.FC<{ title: string; note: string; wide?: boolean; childre
 
 const Bars: React.FC<{ items: Slice[]; unit: string; axisMax?: number }> = ({ items, unit, axisMax }) => {
   const [tip, setTip] = useState<Tip | null>(null);
+  const { ref, width, height } = usePlotSize(520, 228);
   const max = axisMax ?? Math.max(...items.map((item) => item.value)) * 1.18;
-  const width = 520;
-  const height = 228;
-  const padL = 40;
+  const padL = 36;
   const padR = 14;
-  const padB = 36;
-  const padT = 16;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
+  const padB = 26;
+  const padT = 18;
+  const plotW = Math.max(40, width - padL - padR);
+  const plotH = Math.max(40, height - padT - padB);
   const gap = plotW / items.length;
+  const barW = Math.max(10, Math.min(gap * 0.54, 72));
+  const labelFontSize = gap < 48 ? 9 : 10;
   const ticks = 4;
 
   return (
-    <div className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
+    <div ref={ref} className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
       {tip && (
         <ChartHoverTip
           className={tip.x !== undefined ? 'chart-hover-tip-float' : undefined}
@@ -99,7 +125,7 @@ const Bars: React.FC<{ items: Slice[]; unit: string; axisMax?: number }> = ({ it
           stats={tip.stats}
         />
       )}
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" role="img">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img">
         {Array.from({ length: ticks + 1 }, (_, step) => {
           const y = padT + plotH - (plotH * step) / ticks;
           const value = (max * step) / ticks;
@@ -114,7 +140,8 @@ const Bars: React.FC<{ items: Slice[]; unit: string; axisMax?: number }> = ({ it
         })}
         {items.map((item, index) => {
           const barH = (clamp(item.value, 0, max) / max) * plotH;
-          const x = padL + index * gap + gap * 0.22;
+          const x = padL + index * gap + (gap - barW) / 2;
+          const centerX = x + barW / 2;
           const y = padT + plotH - barH;
           const label = item.label.replace('Electrical', 'Elec.').replace('Compressor', 'Comp.');
           return (
@@ -142,11 +169,11 @@ const Bars: React.FC<{ items: Slice[]; unit: string; axisMax?: number }> = ({ it
               }}
             >
               <rect x={padL + index * gap} y={padT} width={gap} height={plotH} fill="transparent" />
-              <rect x={x} y={y} width={Math.max(8, gap * 0.5)} height={barH} rx="3" fill={item.color} />
-              <text x={x + gap * 0.25} y={Math.max(padT + 10, y - 4)} textAnchor="middle" fontSize="9" fill="#334155">
+              <rect x={x} y={y} width={barW} height={barH} rx="3" fill={item.color} />
+              <text x={centerX} y={Math.max(padT + 10, y - 5)} textAnchor="middle" fontSize="10" fill="#334155">
                 {Math.round(item.value)}
               </text>
-              <text x={x + gap * 0.25} y={height - 14} textAnchor="middle" fontSize="9" fill="#64748b">
+              <text x={centerX} y={height - 8} textAnchor="middle" fontSize={labelFontSize} fill="#64748b">
                 {label}
               </text>
             </g>
@@ -159,20 +186,36 @@ const Bars: React.FC<{ items: Slice[]; unit: string; axisMax?: number }> = ({ it
 
 const Pie: React.FC<{ slices: Slice[] }> = ({ slices }) => {
   const [tip, setTip] = useState<Tip | null>(null);
+  const { ref, width, height } = usePlotSize(320, 200);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0) || 1;
+  const legendW = 92;
+  const gap = clamp(width * 0.07, 16, 40);
+  const maxRFromW = (width - legendW - gap - 24) / 2;
+  const radius = clamp(Math.min(height * 0.4, maxRFromW), 32, 74);
+  const innerR = Math.round(radius * 0.54);
+  const groupW = radius * 2 + gap + legendW;
+  const startX = Math.max(12, (width - groupW) / 2);
+  const cx = startX + radius;
+  const cy = height / 2;
+  const legendX = cx + radius + gap;
+  const rowStep = clamp(height * 0.24, 26, 38);
+  const legendStartY = cy - ((slices.length - 1) * rowStep) / 2;
+  const centerNumSize = clamp(radius * 0.24, 11, 15);
+  const legendFont = clamp(height * 0.056, 10, 12);
+
   let cursor = 0;
   const arcs = slices.map((slice) => {
     const start = cursor;
     const sweep = (slice.value / total) * 360;
     cursor += sweep;
-    const [x1, y1] = polar(78, 96, 48, start);
-    const [x2, y2] = polar(78, 96, 48, start + sweep);
+    const [x1, y1] = polar(cx, cy, radius, start);
+    const [x2, y2] = polar(cx, cy, radius, start + sweep);
     const large = sweep > 180 ? 1 : 0;
-    return { slice, d: `M 78 96 L ${x1} ${y1} A 48 48 0 ${large} 1 ${x2} ${y2} Z` };
+    return { slice, d: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z` };
   });
 
   return (
-    <div className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
+    <div ref={ref} className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
       {tip && (
         <ChartHoverTip
           className={tip.x !== undefined ? 'chart-hover-tip-float' : undefined}
@@ -182,7 +225,7 @@ const Pie: React.FC<{ slices: Slice[] }> = ({ slices }) => {
           stats={tip.stats}
         />
       )}
-      <svg viewBox="0 0 280 200" preserveAspectRatio="xMidYMid meet" role="img">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img">
         {arcs.map(({ slice, d }) => (
           <path
             key={slice.label}
@@ -204,17 +247,17 @@ const Pie: React.FC<{ slices: Slice[] }> = ({ slices }) => {
             }}
           />
         ))}
-        <circle cx="78" cy="96" r="26" fill="#ffffff" pointerEvents="none" />
-        <text x="78" y="93" textAnchor="middle" fontSize="11" fill="#1e293b" fontWeight="650" pointerEvents="none">
+        <circle cx={cx} cy={cy} r={innerR} fill="#ffffff" pointerEvents="none" />
+        <text x={cx} y={cy - 2} textAnchor="middle" fontSize={centerNumSize} fill="#1e293b" fontWeight="650" pointerEvents="none">
           100
         </text>
-        <text x="78" y="106" textAnchor="middle" fontSize="8" fill="#94a3b8" pointerEvents="none">
+        <text x={cx} y={cy + 12} textAnchor="middle" fontSize="9" fill="#94a3b8" pointerEvents="none">
           %
         </text>
         {slices.map((slice, index) => (
           <g
             key={slice.label}
-            transform={`translate(158, ${58 + index * 32})`}
+            transform={`translate(${legendX}, ${legendStartY + index * rowStep})`}
             onMouseEnter={() =>
               setTip({
                 title: slice.label,
@@ -227,12 +270,12 @@ const Pie: React.FC<{ slices: Slice[] }> = ({ slices }) => {
               })
             }
           >
-            <circle r="4" fill={slice.color} />
-            <rect x="-8" y="-14" width="110" height="28" fill="transparent" />
-            <text x="10" y="-2" fontSize="10" fill="#475569">
+            <circle r="4.5" fill={slice.color} />
+            <rect x="-8" y="-15" width={legendW + 12} height="30" fill="transparent" />
+            <text x="12" y="-2" fontSize={legendFont} fill="#475569">
               {slice.label}
             </text>
-            <text x="10" y="11" fontSize="10" fill="#1e293b">
+            <text x="12" y="12" fontSize={legendFont} fill="#1e293b" fontWeight="600">
               {slice.value.toFixed(1)}%
             </text>
           </g>
@@ -244,16 +287,16 @@ const Pie: React.FC<{ slices: Slice[] }> = ({ slices }) => {
 
 const Trend: React.FC<{ series: number[]; forecast?: boolean }> = ({ series, forecast = false }) => {
   const [tip, setTip] = useState<Tip | null>(null);
-  const width = 520;
-  const height = 228;
-  const padL = 46;
-  const padR = 28;
-  const padB = 34;
-  const padT = 26;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
+  const { ref, width, height } = usePlotSize(forecast ? 860 : 520, 228);
+  const padL = 40;
+  const padR = 20;
+  const padB = 26;
+  const padT = 18;
+  const plotW = Math.max(40, width - padL - padR);
+  const plotH = Math.max(40, height - padT - padB);
   const min = 320;
   const max = 560;
+  const tickStep = width < 300 ? 4 : forecast && width >= 680 ? 2 : 3;
   const xAt = (index: number) => padL + (plotW * index) / (series.length - 1);
   const yAt = (value: number) => padT + plotH - ((clamp(value, min, max) - min) / (max - min)) * plotH;
   const path = series.map((value, index) => `${index === 0 ? 'M' : 'L'} ${xAt(index)} ${yAt(value)}`).join(' ');
@@ -268,7 +311,7 @@ const Trend: React.FC<{ series: number[]; forecast?: boolean }> = ({ series, for
     .join(' ');
 
   return (
-    <div className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
+    <div ref={ref} className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
       {tip && (
         <ChartHoverTip
           className={tip.x !== undefined ? 'chart-hover-tip-float' : undefined}
@@ -278,7 +321,7 @@ const Trend: React.FC<{ series: number[]; forecast?: boolean }> = ({ series, for
           stats={tip.stats}
         />
       )}
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" role="img">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img">
         {[0, 1, 2, 3, 4].map((step) => {
           const y = padT + plotH - (plotH * step) / 4;
           const value = min + ((max - min) * step) / 4;
@@ -292,11 +335,11 @@ const Trend: React.FC<{ series: number[]; forecast?: boolean }> = ({ series, for
           );
         })}
         {series.map((_, index) => {
-          if (index % 3 !== 0 && index !== series.length - 1) return null;
+          if (index % tickStep !== 0 && index !== series.length - 1) return null;
           const x = xAt(index);
           const label = forecast ? (index < steamHours.length ? `${index * 2}` : `+${(index - steamHours.length + 1) * 2}`) : `${index * 2}`;
           return (
-            <text key={`x-${index}`} x={x} y={height - 8} textAnchor="middle" fontSize="10" fill="#64748b">
+            <text key={`x-${index}`} x={x} y={height - 6} textAnchor="middle" fontSize="10" fill="#64748b">
               {label}
             </text>
           );
@@ -340,21 +383,20 @@ const Trend: React.FC<{ series: number[]; forecast?: boolean }> = ({ series, for
 
 const Scatter: React.FC<{ points: typeof scatter }> = ({ points }) => {
   const [tip, setTip] = useState<Tip | null>(null);
-  const width = 520;
-  const height = 228;
-  const padL = 44;
-  const padR = 28;
-  const padB = 34;
-  const padT = 22;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
+  const { ref, width, height } = usePlotSize(520, 228);
+  const padL = 38;
+  const padR = 20;
+  const padB = 26;
+  const padT = 18;
+  const plotW = Math.max(40, width - padL - padR);
+  const plotH = Math.max(40, height - padT - padB);
   const xMin = 0;
   const xMax = 230;
   const yMin = 62;
   const yMax = 108;
 
   return (
-    <div className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
+    <div ref={ref} className="plant-plot chart-interactive" onMouseLeave={() => setTip(null)}>
       {tip && (
         <ChartHoverTip
           className={tip.x !== undefined ? 'chart-hover-tip-float' : undefined}
@@ -364,7 +406,7 @@ const Scatter: React.FC<{ points: typeof scatter }> = ({ points }) => {
           stats={tip.stats}
         />
       )}
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" role="img">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img">
         {[70, 80, 90, 100].map((value) => {
           const y = padT + plotH - ((value - yMin) / (yMax - yMin)) * plotH;
           return (
@@ -379,7 +421,7 @@ const Scatter: React.FC<{ points: typeof scatter }> = ({ points }) => {
         {[40, 80, 120, 160, 200].map((value) => {
           const x = padL + ((value - xMin) / (xMax - xMin)) * plotW;
           return (
-            <text key={value} x={x} y={height - 8} textAnchor="middle" fontSize="10" fill="#64748b">
+            <text key={value} x={x} y={height - 6} textAnchor="middle" fontSize="10" fill="#64748b">
               {value}
             </text>
           );
@@ -391,24 +433,24 @@ const Scatter: React.FC<{ points: typeof scatter }> = ({ points }) => {
           return (
             <g
               key={point.label}
-            onMouseEnter={(event) => {
-              const host = event.currentTarget.ownerSVGElement?.parentElement?.getBoundingClientRect();
-              const mark = event.currentTarget.getBoundingClientRect();
-              setTip({
-                title: point.label,
-                tone: point.tone === 'bad' ? 'bad' : point.tone === 'warn' ? 'warn' : 'ok',
-                status: point.tone === 'ok' ? 'Running' : point.tone === 'warn' ? 'Warning' : 'Idle',
-                x: mark.left + mark.width / 2 - (host?.left ?? 0),
-                y: mark.top + mark.height / 2 - (host?.top ?? 0),
-                stats: [
-                  { label: 'Temp', value: `${point.x.toFixed(1)} °C` },
-                  { label: 'Efficiency', value: `${point.y.toFixed(1)}%` },
-                ],
-              });
-            }}
+              onMouseEnter={(event) => {
+                const host = event.currentTarget.ownerSVGElement?.parentElement?.getBoundingClientRect();
+                const mark = event.currentTarget.getBoundingClientRect();
+                setTip({
+                  title: point.label,
+                  tone: point.tone === 'bad' ? 'bad' : point.tone === 'warn' ? 'warn' : 'ok',
+                  status: point.tone === 'ok' ? 'Running' : point.tone === 'warn' ? 'Warning' : 'Idle',
+                  x: mark.left + mark.width / 2 - (host?.left ?? 0),
+                  y: mark.top + mark.height / 2 - (host?.top ?? 0),
+                  stats: [
+                    { label: 'Temp', value: `${point.x.toFixed(1)} °C` },
+                    { label: 'Efficiency', value: `${point.y.toFixed(1)}%` },
+                  ],
+                });
+              }}
             >
               <circle cx={cx} cy={cy} r="14" fill="transparent" />
-              <circle cx={cx} cy={cy} r="5" fill={fill} />
+              <circle cx={cx} cy={cy} r="5.5" fill={fill} />
             </g>
           );
         })}
@@ -430,12 +472,25 @@ const Areas: React.FC<{ areas: { label: string; value: number; color: string }[]
           stats={tip.stats}
         />
       )}
-      <div className="plant-scale">
-        <span>0</span>
-        <span>25</span>
-        <span>50</span>
-        <span>75</span>
-        <span>100</span>
+      <div className="plant-scale" aria-hidden="true">
+        <div className="plant-scale-col">
+          <div className="plant-scale-ticks">
+            <span>0</span>
+            <span>25</span>
+            <span>50</span>
+            <span>75</span>
+            <span>100</span>
+          </div>
+        </div>
+        <div className="plant-scale-col is-secondary">
+          <div className="plant-scale-ticks">
+            <span>0</span>
+            <span>25</span>
+            <span>50</span>
+            <span>75</span>
+            <span>100</span>
+          </div>
+        </div>
       </div>
       <ul className="plant-systems">
         {areas.map((area) => (

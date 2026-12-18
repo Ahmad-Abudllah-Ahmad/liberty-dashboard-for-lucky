@@ -25,6 +25,26 @@ const tag = (
 
 export const qualityMachines: MonitorMachine[] = [
   {
+    id: 'stenter-14',
+    name: 'STENTER 10F',
+    rows: [
+      q('Speed', 'M/MIN', 28, 0, -28, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 1', '°C', 140, 75.7, -64.3, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 2', '°C', 140, 92.2, -47.8, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 3', '°C', 140, 78, -62, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 4', '°C', 140, 81.3, -58.7, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 5', '°C', 140, 76.7, -63.3, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 6', '°C', 140, 73.9, -66.1, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 7', '°C', 140, 67.8, -72.2, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Burner 8', '°C', 140, 79.6, -60.4, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Exhaust 1', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Exhaust 2', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Hot Air Circulate Fan 1+2 Down', '%', 99, 0, -99, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Hot Air Circulate Fan 1+2 Up', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
+      q('Hot Air Circulate Fan 3+4 Down', '%', 99, 0, -99, 'bad', '9/30/2026 9:05:56 PM'),
+    ],
+  },
+  {
     id: 'bleaching-01',
     name: 'BLEACHING-01',
     rows: [
@@ -162,26 +182,6 @@ export const qualityMachines: MonitorMachine[] = [
       q('Color Stations', 'EA', 12, n === '03' ? 12 : 0, n === '03' ? 0 : -12, n === '03' ? 'ok' as const : 'bad' as const),
     ],
   })),
-  {
-    id: 'stenter-14',
-    name: 'STENTER-14 (NEW MONFORTS)',
-    rows: [
-      q('Speed', 'M/MIN', 28, 0, -28, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 1', '°C', 140, 75.7, -64.3, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 2', '°C', 140, 92.2, -47.8, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 3', '°C', 140, 78, -62, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 4', '°C', 140, 81.3, -58.7, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 5', '°C', 140, 76.7, -63.3, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 6', '°C', 140, 73.9, -66.1, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 7', '°C', 140, 67.8, -72.2, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Burner 8', '°C', 140, 79.6, -60.4, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Exhaust 1', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Exhaust 2', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Hot Air Circulate Fan 1+2 Down', '%', 99, 0, -99, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Hot Air Circulate Fan 1+2 Up', '%', 50, 0, -50, 'bad', '9/30/2026 9:05:56 PM'),
-      q('Hot Air Circulate Fan 3+4 Down', '%', 99, 0, -99, 'bad', '9/30/2026 9:05:56 PM'),
-    ],
-  },
   {
     id: 'stenter-15',
     name: 'STENTER-15 (NEW MONFORTS)',
