@@ -4,6 +4,7 @@ import { SummaryGallery } from './SummaryGallery';
 
 export type MonitorRow = {
   label: string;
+  dataBlockAddress?: string;
   tag?: string | number;
   date?: string;
   unit?: string;
@@ -32,7 +33,7 @@ interface SplitMonitorProps {
 }
 
 type ViewMode = 'table' | 'chart' | 'report' | 'hmi' | 'summary';
-type SortKey = 'label' | 'tag' | 'date' | 'tolerance' | 'unit' | 'setValue' | 'value' | 'difference';
+type SortKey = 'label' | 'dataBlockAddress' | 'tag' | 'date' | 'tolerance' | 'unit' | 'setValue' | 'value' | 'difference';
 
 const HMI_SCREENS: Record<string, string[]> = {
   '/hmi/scada-main-screen.html': [
@@ -1212,10 +1213,13 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
   const passCount = liveRows.filter((row) => row.tone === 'ok').length;
   const failCount = liveRows.filter((row) => row.tone === 'bad').length;
 
+  const hasDataBlockAddress = selected.rows.some((row) => row.dataBlockAddress !== undefined);
+
   const tableColumns: { key: SortKey; label: string; numeric?: boolean }[] =
     activeMode === 'quality'
       ? [
           { key: 'label', label: 'Label' },
+          ...(hasDataBlockAddress ? [{ key: 'dataBlockAddress' as const, label: 'Data Block Address' }] : []),
           { key: 'date', label: 'Date' },
           { key: 'tolerance', label: 'Tolerance %', numeric: true },
           { key: 'unit', label: 'Unit' },
@@ -1225,6 +1229,7 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
         ]
       : [
           { key: 'label', label: 'Label' },
+          ...(hasDataBlockAddress ? [{ key: 'dataBlockAddress' as const, label: 'Data Block Address' }] : []),
           { key: 'tag', label: 'Tag' },
           { key: 'date', label: 'Date' },
           { key: 'unit', label: 'Unit' },
@@ -1239,7 +1244,7 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
     });
     if (q) {
       rows = rows.filter(({ row }) =>
-        `${row.label} ${row.tag ?? ''} ${row.unit ?? ''} ${row.value}`.toLowerCase().includes(q),
+        `${row.label} ${row.dataBlockAddress ?? ''} ${row.tag ?? ''} ${row.unit ?? ''} ${row.value}`.toLowerCase().includes(q),
       );
     }
     if (activeMode === 'quality' && toneFilter !== 'all') {
@@ -1527,6 +1532,7 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
                     {activeMode === 'quality' ? (
                       <tr>
                         <th>Label</th>
+                        {hasDataBlockAddress && <th>Data Block Address</th>}
                         <th>Date</th>
                         <th>Tolerance %</th>
                         <th>Unit</th>
@@ -1537,6 +1543,7 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
                     ) : (
                       <tr>
                         <th>Label</th>
+                        {hasDataBlockAddress && <th>Data Block Address</th>}
                         <th>Tag</th>
                         <th>Date</th>
                         <th>Unit</th>
@@ -1553,6 +1560,7 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
                             {row.label}
                           </span>
                         </td>
+                        {hasDataBlockAddress && <td>{row.dataBlockAddress || '—'}</td>}
                         {activeMode === 'quality' ? (
                           <>
                             <td>{row.date}</td>
@@ -1672,6 +1680,8 @@ export const SplitMonitor: React.FC<SplitMonitorProps> = ({
                                     );
                                   }}
                                 />
+                              ) : column.key === 'dataBlockAddress' ? (
+                                row.dataBlockAddress || '—'
                               ) : (
                                 row[column.key] ?? ''
                               )}
