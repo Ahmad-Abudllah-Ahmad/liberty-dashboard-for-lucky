@@ -22,7 +22,6 @@ Reference Images/
 machines/
 
 # Editor directories and files
-.vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
@@ -31,3 +30,4 @@ machines/
 *.njsproj
 *.sln
 *.sw?
+config.bat
